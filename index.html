@@ -15,7 +15,7 @@ button:hover{background:#3b4591}button:focus-visible{outline:3px solid #ffd23f;o
 #bar{position:absolute;top:48px;left:10px;right:135px;display:none;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}#bar button{pointer-events:auto;box-shadow:0 3px 12px #0008}#bar button:first-child{background:#ffd23f;color:#1b1f4b}
 #tray{display:flex;gap:8px;padding:10px 16px 14px;overflow-x:auto;background:#10143180}
 #tray::-webkit-scrollbar{display:none}#tray button{flex:1 0 100px;background:var(--c);display:flex;align-items:center;gap:6px;padding:6px 10px;text-align:left;line-height:1.2;font-size:14px}
-#tray button:hover{filter:brightness(1.15)}#tray img{width:44px;height:44px;object-fit:contain}#tray small{display:block;font-size:12.5px;font-weight:500}
+#tray #sz{background:#ffd23f;color:#1b1f4a;font-size:12.5px;font-weight:500}#sz b{display:block;font-size:16px}#tray button:hover{filter:brightness(1.15)}#tray img{width:44px;height:44px;object-fit:contain}#tray small{display:block;font-size:12.5px;font-weight:500}
 .ov{position:fixed;inset:0;background:#0a0d26d9;display:none;align-items:center;justify-content:center;z-index:5}.ov{overflow:auto}.ov>div{margin:auto}.ov.on{display:flex}
 .flip{width:min(320px,86vw);height:clamp(230px,calc(100vh - 235px),500px);height:clamp(230px,calc(100dvh - 235px),500px);perspective:1200px}.in{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}@keyframes pop{from{transform:scale(.6)}}
 .f,.b{position:absolute;inset:0;border-radius:20px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -50,35 +50,41 @@ const DATA={"G": [{"no": 1, "name": "Kiki's Gem", "type": "Rock", "color": "#ff9
 const {G,P,RAR,WEIGHT,SELL,COST,PRICE,NEW,GIFT,TY}=DATA, $=i=>document.getElementById(i), rnd=Math.random;
 G.forEach(g=>{g.i=new Image;g.i.src=g.img});
 // ---- upgrades, bought with sparkles
-const UP={sell:{n:'Better prices',c:[40,80,150,250,400],t:l=>l?`Cards sell for about ${l*8}% more.`:'Cards sell for the normal price.',x:l=>`${l*8}% more`},
+const UP={sell:{n:'Better prices',c:[40,80,150,250,400],t:l=>l?`Cards sell for about ${l*8}% more.`:'Card prices jump with every pack you open.',x:l=>`${l*8}% more`},
   luck:{n:'Lucky packs',c:[40,80,150,250,400],t:l=>l?`Rare gems turn up more often. Luck ${l}.`:'Normal luck.',x:l=>`luck ${l}`},
-  fast:{n:'Fast hands',c:[30,60,120,200],t:l=>l===4?'One click pulls out the whole pack!':l?`One click pulls out ${l+1} cards.`:'One click pulls out 1 card.',x:l=>`${l+1} cards a click`},
-  deal:{n:'Cheaper packs',c:[40,80,150,250,400],t:l=>`A pack costs ${PRICE-l} sparkles.`,x:l=>`${PRICE-l} a pack`}};
+  fast:{n:'Fast hands',c:[30,60,120,200],t:l=>l===4?'One click pulls out the whole pack!':(l?`One click pulls out ${l+1} cards.`:'One click pulls out 1 card.')+' Bigger packs go faster.',x:l=>`${l+1} cards a click`},
+  deal:{n:'Cheaper packs',c:[40,80,150,250,400],t:l=>`A regular pack costs ${PRICE-l} sparkles.`,x:l=>`${PRICE-l} a pack`}};
 // ---- saved progress
-let S={own:{},glow:{},sp:0,dry:0,packs:0,up:{}}; try{const o=JSON.parse(localStorage.getItem('gem-packs-v1'));if(o&&o.own)S=Object.assign(S,o)}catch(e){}
-{const o={},g={};for(const[n,c]of Object.entries(S.own&&typeof S.own==='object'?S.own:{}))if(G[n-1]&&String(+n)===n&&Math.floor(+c)>0)o[n]=Math.floor(+c);for(const n in o)if(S.glow&&S.glow[n])g[n]=1;S={own:o,glow:g,sp:Math.max(0,Math.min(1e9,Math.floor(+S.sp)||0)),dry:Math.max(0,+S.dry||0),packs:Math.max(0,+S.packs||0),gift:S.gift?1:0,pk:S.pk,up:Object.fromEntries(Object.keys(UP).map(k=>[k,Math.max(0,Math.min(UP[k].c.length,Math.floor(+(S.up&&S.up[k]))||0))]))}}
+let S={own:{},glow:{},sp:0,dry:0,packs:0,z:0,up:{}}; try{const o=JSON.parse(localStorage.getItem('gem-packs-v1'));if(o&&o.own)S=Object.assign(S,o)}catch(e){}
+{const o={},g={};for(const[n,c]of Object.entries(S.own&&typeof S.own==='object'?S.own:{}))if(G[n-1]&&String(+n)===n&&Math.floor(+c)>0)o[n]=Math.floor(+c);for(const n in o)if(S.glow&&S.glow[n])g[n]=1;S={own:o,glow:g,sp:Math.max(0,Math.min(1e9,Math.floor(+S.sp)||0)),dry:Math.max(0,+S.dry||0),packs:Math.max(0,+S.packs||0),gift:S.gift?1:0,z:[0,1,2].includes(S.z)?S.z:0,pk:S.pk,up:Object.fromEntries(Object.keys(UP).map(k=>[k,Math.max(0,Math.min(UP[k].c.length,Math.floor(+(S.up&&S.up[k]))||0))]))}}
 if(!S.gift){S.sp+=GIFT;S.gift=1}
-let ready=false;const table=()=>{if(!ready)return;const l=B.filter(b=>(b.kind==='gem'||b.kind==='card')&&!b.eat);try{localStorage.setItem('gem-packs-table',JSON.stringify({b:l.map(b=>[b.kind==='gem'?1:0,b.kind==='gem'?b.n:b.o.n,(b.kind==='gem'?b.glow:b.o.glow)?1:0,+(b.x/W).toFixed(4),+((H-b.y)/H).toFixed(4),+b.a.toFixed(3),b.e?1:0,l.indexOf(b.gem)]),k:Ks.map((k,q)=>[P.indexOf(k.p),k.price,q,k.open]).filter(k=>!k[3])}))}catch(e){}};
+let ready=false;const table=()=>{if(!ready)return;const l=B.filter(b=>(b.kind==='gem'||b.kind==='card')&&!b.eat);try{localStorage.setItem('gem-packs-table',JSON.stringify({b:l.map(b=>[b.kind==='gem'?1:0,b.kind==='gem'?b.n:b.o.n,(b.kind==='gem'?b.glow:b.o.glow)?1:0,+(b.x/W).toFixed(4),+((H-b.y)/H).toFixed(4),+b.a.toFixed(3),b.e?1:0,l.indexOf(b.gem)]),k:Ks.map((k,q)=>[P.indexOf(k.p),k.price,q,k.open,k.z]).filter(k=>!k[3])}))}catch(e){}};
 const save=()=>{try{localStorage.setItem('gem-packs-v1',JSON.stringify(S))}catch(e){}table()}, have=()=>Object.keys(S.own).length;
 let lastSp=S.sp;const top_=()=>{$('cnt').textContent=have()+' of '+G.length+' gems';const d=S.sp-lastSp;lastSp=S.sp;for(const c of document.querySelectorAll('.coin')){c.textContent=S.sp.toLocaleString('en-US')+' sparkles';c.title=c.ariaLabel=S.sp+' sparkles';if(d){const i=document.createElement('i');i.textContent=(d>0?'+':'\u2212')+Math.abs(d);c.append(i)}}};
 // ---- selling cards and paying for packs. Nobody can get stuck: out of sparkles and extras means a free Mystery pack
 const lv=k=>S.up&&S.up[k]||0,PC=()=>PRICE-lv('deal');
-const extras=()=>Object.keys(S.own).filter(n=>S.own[n]>1),free=p=>p===P[0]&&S.sp-owed()<PC()&&!Ks.some(k=>!k.open)&&!extras().length,price=p=>free(p)?0:PC();
+// pack sizes: m = lots of five cards, x = sparkles on top (the Giant one always holds an Epic or better)
+const SZ=[{n:'Regular',m:1,x:0},{n:'Big',m:2,x:2},{n:'Giant',m:4,x:20}],PZ=z=>PC()*SZ[z].m+SZ[z].x,many=z=>SZ[z].m*5;
+const extras=()=>Object.keys(S.own).filter(n=>S.own[n]>1),free=p=>p===P[0]&&S.sp-owed()<PC()&&!Ks.some(k=>!k.open)&&!extras().length,price=(p,z=S.z)=>free(p)?0:PZ(z);
 // a gem in its card is worth the full price; a loose gem is worth half
-const val=(n,loose)=>{const v=Math.round(SELL[G[n-1].r]*(1+.08*lv('sell')));return loose?Math.ceil(v/2):v};
+// prices jump every time a pack is opened: one gem in ten doubles, the rest land between 45% and 133%, about 100% on average.
+// Worked out from the gem and the pack count, so a refresh can't change them. Always less than buying the gem in the binder
+let mood=n=>{let h=Math.imul(+n+1,2654435761)^Math.imul(S.packs+7,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);h=((h^h>>>16)>>>0)/4294967296;return h<.1?2:.45+(h-.1)/.9*.88};
+const tag=n=>{const m=mood(n);return m>=2?' \u2605 double!':m>=1.15?' \u25b2 high':m<=.7?' \u25bc low':''};
+const val=(n,loose)=>{const v=Math.max(1,Math.round(SELL[G[n-1].r]*(1+.08*lv('sell'))*mood(n)));return loose?Math.ceil(v/2):v};
 const sell=(n,k,b,loose)=>{S.sp+=val(+n,loose)*k;lose(n,k,b)};
 function lose(n,k,b){n=+n;S.own[n]-=k;if(b){rm(b);if(b.gem)rm(b.gem)}
   const t=cards().filter(c=>c.o.n===n);while(t.length>S.own[n]){const c=t.pop();rm(c);if(c.gem)rm(c.gem)}if(!(S.own[n]>0)){delete S.own[n];delete S.glow[n];B=B.filter(q=>q.kind!=='gem'||q.n!==n)}save();top_();tray()}
 // ---- picking the five cards
 function roll(pool,min){const WT=WEIGHT.map((w,r)=>w*(1+.08*r*lv('luck')));let t=0;for(let r=min;r<5;r++)t+=WT[r];let x=rnd()*t,r=min;while(r<4&&(x-=WT[r])>=0)r++;
   for(let k=0;k<5;k++){for(const q of [r-k,r+k]){const l=pool.filter(n=>G[n-1].r===q);if(l.length)return l[rnd()*l.length|0]}}}
-function openPack(p){let pool=[...p.gems],out=[];const miss=p.gems.filter(n=>!S.own[n]);
-  for(let i=0;i<5;i++){let n; if(i===4&&S.dry>=2&&miss.length&&!out.some(o=>!S.own[o.n])){const m=miss.filter(q=>pool.includes(q));n=m[rnd()*m.length|0]} else n=roll(pool,i===4?2:0);
+function openPack(p,z=0){const all=[];for(let m=1;m<=SZ[z].m;m++){const had=n=>S.own[n]||all.some(o=>o.n===n),miss=p.gems.filter(n=>!had(n)),out=[];let pool=[...p.gems];
+  for(let i=0;i<5;i++){let n; if(i===4&&S.dry>=2&&miss.length&&!out.some(o=>!had(o.n))&&!(z===2&&m===SZ[z].m)){const m=miss.filter(q=>pool.includes(q));n=m[rnd()*m.length|0]} else n=roll(pool,i===4?z===2&&m===SZ[z].m?3:2:0);
     pool=pool.filter(q=>q!==n);out.push({n,glow:rnd()<1/15})}
-  S.dry=out.some(o=>!S.own[o.n])?0:S.dry+1;S.packs++;save();return out}
+  S.dry=out.some(o=>!had(o.n))?0:S.dry+1;all.push(...out)}S.packs++;save();return all}
 // ---- physics: every body is a few circles stuck together
 const cv=$('c');let X=cv.getContext('2d'),W=0,H=0,U=90,B=[],K=null,Ks=[],sparks=[],moon=false,grab=null,ptr={x:0,y:0};
-const wMax=()=>Math.max(1,Math.min(3,W/(CW()*1.16+24)|0)),owed=()=>Ks.reduce((t,k)=>t+(k.open?0:k.price),0);
+const PW=z=>CW()*(1.16+.12*z),wMax=(z=S.z)=>Math.max(1,Math.min(3,W/(PW(Math.max(z,...Ks.map(k=>k.z)))+24)|0)),owed=()=>Ks.reduce((t,k)=>t+(k.open?0:k.price),0);
 function layout(now){Ks=Ks.filter(k=>B.includes(k.b));Ks.forEach((k,i)=>{k.tx=W*(i+.5)/Ks.length;k.ty=H-k.h/2-6;if(now)k.b.x=k.tx})}
 function each(f){const was=K;for(const k of[...Ks]){K=k;f(k)}K=was&&Ks.includes(was)?was:Ks[Ks.length-1]||null}
 function size(){const r=$('w').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;X.setTransform(d,0,0,d,0,0);U=Math.max(58,Math.min(112,Math.sqrt(W*H)/8,H/5));layout(1)}
@@ -88,7 +94,7 @@ const gem=(n,x,y,glow)=>{const g=G[n-1],s=U;const gs=B.filter(b=>b.kind==='gem')
 const CW=()=>U*1.5,CH=()=>U*2.1;
 function card(o,x,y){const w=CW(),h=CH(),r=w/4,c=[];for(const i of[-r,r])for(let j=0;j<4;j++)c.push([i,(j/3-.5)*(h-2*r),r]);const cs=cards();if(cs.length>=10)B.splice(B.indexOf(cs[0]),1);return body('card',x,y,c,{o,cw:w,ch:h,gx:0,gy:0,gu:0,gv:0,pvx:0,pvy:0})}
 // the pack stands still while you tear it and pull the cards out
-function newPack(p){Ks=Ks.filter(k=>B.includes(k.b));const w=CW()*1.16,h=CH()*1.12,r=w/6,c=[];for(let i=-1;i<=1;i++)for(let j=0;j<7;j++)c.push([i*2*r,(j/6-.5)*(h-2*r),r]);const b=body('pack',W/2,-h,c,{});b.im=b.ii=0;K={p,b,w,h,price:price(p),tx:W/2,torn:0,side:0,open:false,cards:[],pull:0,ty:H-h/2-6};Ks.push(K);layout();b.x=K.tx}
+function newPack(p,z=free(p)?0:S.z){Ks=Ks.filter(k=>B.includes(k.b));const w=PW(z),h=CH()*(1.12+.07*z),r=w/6,c=[];for(let i=-1;i<=1;i++)for(let j=0;j<7;j++)c.push([i*2*r,(j/6-.5)*(h-2*r),r]);const b=body('pack',W/2,-h,c,{});b.im=b.ii=0;K={p,z,b,w,h,price:price(p,z),got:[],tx:W/2,torn:0,side:0,open:false,cards:[],pull:0,ty:H-h/2-6};Ks.push(K);layout();b.x=K.tx}
 let hit=0;
 function solve(b,q,nx,ny,px,py,pen){const ax=px-b.x,ay=py-b.y,bx=q?px-q.x:0,by=q?py-q.y:0;
   let vx=b.vx-b.w*ay-(q?q.vx-q.w*by:0),vy=b.vy+b.w*ax-(q?q.vy+q.w*bx:0),vn=vx*nx+vy*ny;const qm=q?q.im:0,qi=q?q.ii:0;
@@ -122,7 +128,7 @@ function drawPack(){const{b,w,h,p}=K,top=b.y-h/2,x0=b.x-w/2,sh=h*.13;
   if(K.open)for(let i=Math.min(1,K.cards.length-1);i>=0;i--){X.save();X.translate(b.x,top+sh+CH()*.42-(i?0:K.pull));face(K.cards[i],CW(),CH(),0,.04);X.restore()}
   X.fillStyle=p.c;X.beginPath();X.moveTo(x0,top+sh);for(let i=0;i<=14;i++)X.lineTo(x0+w*i/14,top+sh+(i%2?h*.022:0));X.lineTo(x0+w,top+h);X.lineTo(x0,top+h);X.fill();
   X.fillStyle='#ffffff30';X.beginPath();X.moveTo(x0,top+h*.42);X.lineTo(x0+w,top+h*.2);X.lineTo(x0+w,top+h*.34);X.lineTo(x0,top+h*.6);X.fill();X.fillRect(x0,top+h*.94,w,h*.06);
-  const i=G[p.pic-1].i,s=w*.72;if(i.complete&&i.naturalWidth)X.drawImage(i,b.x-s/2,top+h*.21,s,s);X.fillStyle='#fff';X.textAlign='center';fit(p.name,b.x,top+h*.8,w*.17,w*.88,700);fit(K.open?K.cards.length+' left':'5 gem cards',b.x,top+h*.885,w*.1,w*.8,500);
+  const i=G[p.pic-1].i,s=w*.72;if(i.complete&&i.naturalWidth)X.drawImage(i,b.x-s/2,top+h*.21,s,s);X.fillStyle='#fff';X.textAlign='center';fit(p.name,b.x,top+h*.8,w*.17,w*.88,700);fit(K.open?K.cards.length+' left':(K.z?SZ[K.z].n+'! ':'')+many(K.z)+' gem cards',b.x,top+h*.885,w*.1,w*.8,500);
   if(!K.open){const d=K.side||1,t=K.torn;X.save();X.beginPath();if(d>0)X.rect(x0+w*t,top-9,w,sh*2);else X.rect(x0-w*t,top-9,w,sh*2);X.clip();X.translate(x0,top);strip(w,sh,p.c);X.restore();
     if(t>0){X.save();X.translate(d>0?x0+w*t:x0+w-w*t,top+sh*.5);X.scale(d,1);X.rotate(.5+t*.5);X.beginPath();X.rect(-w*t,-sh*2,w*t,sh*4);X.clip();X.translate(-w*t,-sh*.5);strip(w,sh,p.c);X.restore()}
     else if(Math.abs(b.y-K.ty)<3){const k=(performance.now()/1300)%1;X.strokeStyle='#ffd23f';X.lineWidth=2.5;X.setLineDash([7,6]);X.beginPath();X.moveTo(x0,top+sh);X.lineTo(x0+w,top+sh);X.stroke();X.setLineDash([]);X.fillStyle='#ffd23f';const ax=x0+w*k;X.beginPath();X.moveTo(ax+16,top+sh);X.lineTo(ax-4,top+sh-13);X.lineTo(ax-4,top+sh+13);X.fill()}}
@@ -143,7 +149,7 @@ function burst(x,y,c,n=36){for(let i=0;i<n;i++){const a=rnd()*6.3,v=100+rnd()*48
 let last=0;function loop(t){requestAnimationFrame(loop);refit();if(sel&&(!B.includes(sel)||sel.eat))pick(null);const dt=Math.max(0,Math.min(.033,(t-last)/1000||0));last=t;hit=0;for(let i=0;i<4;i++)step(dt/4);
   if(hit&&t-lastT>70){lastT=t;ping(900+rnd()*900,Math.min(.07,hit/22000),.18)}
   for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=700*dt;s.l-=dt*1.3}sparks=sparks.filter(s=>s.l>0);bump=Math.max(0,bump-dt*3);
-  each(k=>{k.b.y+=(k.ty-k.b.y)*Math.min(1,dt*9);k.b.x+=(k.tx-k.b.x)*Math.min(1,dt*9);if(k.auto&&!k.open){k.torn=Math.min(1,k.torn+dt*5);if(k.torn>=1)torn()}if(k.open&&!(pulling&&dn&&dn.k===k))k.pull*=1-Math.min(1,dt*10);if(k.q>0&&(k.qt-=dt)<=0){k.q--;k.qt=.12;if(k.cards.length)fling()}});
+  const busy=!!document.querySelector('.ov.on');each(k=>{k.b.y+=(k.ty-k.b.y)*Math.min(1,dt*9);k.b.x+=(k.tx-k.b.x)*Math.min(1,dt*9);if(k.auto&&!k.open&&!busy){k.torn=Math.min(1,k.torn+dt*5);if(k.torn>=1)torn()}if(k.open&&!(pulling&&dn&&dn.k===k))k.pull*=1-Math.min(1,dt*10);if(k.q>0&&!busy&&(k.qt-=dt)<=0){k.q--;k.qt=.12;if(k.cards.length)fling()}});
   for(const b of B){if(b.life){b.life-=dt*.6;continue}if(b.kind!=='card'||!dt)continue;const gg=moon?260:1900,wx=-(b.vx-b.pvx)/dt,wy=gg-(b.vy-b.pvy)/dt,c=Math.cos(b.a),q=Math.sin(b.a),k=.7/b.cw;b.pvx=b.vx;b.pvy=b.vy; // the gem rattles inside its card
     b.gu=(b.gu+(wx*c+wy*q)*k*dt)*.97;b.gv=(b.gv+(-wx*q+wy*c)*k*dt)*.97;b.gx+=b.gu*dt;b.gy+=b.gv*dt;for(const[p,v,m]of[['gx','gu',.055],['gy','gv',.11]])if(Math.abs(b[p])>m){b[p]=Math.sign(b[p])*m;if(Math.abs(b[v])>1.6&&t-lastT>90){lastT=t;ping(1700+rnd()*500,.025,.09)}b[v]*=-.35}}
   B=B.filter(b=>b.life===undefined||b.life>0);draw()}
@@ -156,30 +162,30 @@ const unpop=(c,q)=>{const o=c.gem;if(!q)q=o;else if(o&&o!==q){if(q.card){q.card.
 const file=b=>{rm(b);if(b.gem)rm(b.gem);bump=1;const z=BZ();burst(z.x,z.y,RC[G[b.o.n-1].r],18);ping(740,.06,.12,'triangle');say(G[b.o.n-1].name+' is in your binder!')};
 const status=()=>hint(K&&!K.open?'Click a pack to tear it open, or drag across it!':K&&K.cards.length?`Click the pack to pull out a card. ${K.cards.length} left!`:cards().some(c=>c.e)?'Click a gem, then Pop in! to put it back in its card.':cards().length?'Click a card to pick it, or grab it and throw it!':have()===G.length?'You found all '+G.length+' gems! Amazing!':'Pick a pack below. Grab the gems and throw them!');
 const say=t=>{hint(t);clearTimeout(hintT);hintT=setTimeout(status,2600)};
-const keep=()=>{S.pk=Ks.filter(k=>k.open).map(k=>({i:P.indexOf(k.p),c:k.cards,q:Ks.indexOf(k)}))};
-function torn(){if(!K||K.open)return;const bonus=2+(rnd()*7|0);S.sp=Math.max(0,S.sp-K.price)+bonus;top_();K.open=true;K.torn=1;K.cards=openPack(K.p);keep();save();const h=K.h*.13,b=body('strip',K.b.x,K.b.y-K.h/2-h,[[-K.w*.3,0,h/2],[0,0,h/2],[K.w*.3,0,h/2]],{sw:K.w,sh:h,c:K.p.c,life:2.4});b.vx=(K.side||1)*420;b.vy=-520;b.w=(K.side||1)*9;burst(K.b.x,K.b.y-K.h/2,K.p.c,40);[523,659,784].forEach((f,i)=>setTimeout(()=>ping(f,.06,.3,'triangle'),i*70));say(`Pack bonus: +${bonus} sparkles! Click again to pull a card.`)}
-function out(){const o=K.cards.shift(),g=G[o.n-1],isNew=!S.own[o.n],sh=K.h*.13,b=card(o,K.b.x,K.b.y-K.h/2+sh+CH()*.42-K.pull);K.pull=0;S.own[o.n]=(S.own[o.n]||0)+1;if(o.glow)S.glow[o.n]=1;if(!K.cards.length)Ks=Ks.filter(k=>k!==K);keep();const got=isNew?NEW:0;S.sp+=got;save();top_();tray();
+const keep=()=>{S.pk=Ks.filter(k=>k.open).map(k=>({i:P.indexOf(k.p),z:k.z,c:k.cards,q:Ks.indexOf(k)}))};
+function torn(){if(!K||K.open)return;const bonus=(2+(rnd()*7|0))*SZ[K.z].m;S.sp=Math.max(0,S.sp-K.price)+bonus;top_();K.open=true;K.torn=1;K.cards=openPack(K.p,K.z);keep();save();const h=K.h*.13,b=body('strip',K.b.x,K.b.y-K.h/2-h,[[-K.w*.3,0,h/2],[0,0,h/2],[K.w*.3,0,h/2]],{sw:K.w,sh:h,c:K.p.c,life:2.4});b.vx=(K.side||1)*420;b.vy=-520;b.w=(K.side||1)*9;burst(K.b.x,K.b.y-K.h/2,K.p.c,40);[523,659,784].forEach((f,i)=>setTimeout(()=>ping(f,.06,.3,'triangle'),i*70));say(`Pack bonus: +${bonus} sparkles! New card prices too. Click to pull a card.`)}
+function out(){const o=K.cards.shift(),g=G[o.n-1],isNew=!S.own[o.n],k0=K,sh=K.h*.13,b=card(o,K.b.x,K.b.y-K.h/2+sh+CH()*.42-K.pull);K.pull=0;S.own[o.n]=(S.own[o.n]||0)+1;if(o.glow)S.glow[o.n]=1;if(!K.cards.length)Ks=Ks.filter(k=>k!==K);keep();const got=isNew?NEW:0;S.sp+=got;save();top_();tray();
   if(g.r>2||o.glow){burst(b.x,b.y,RC[g.r],50);[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>ping(f,.07,.4,'triangle'),i*90))}else ping(660,.05);
   if(!K.cards.length){const k=K;B.splice(B.indexOf(k.b),1);K=Ks[Ks.length-1]||null;layout();const e=body('bag',k.b.x,k.b.y+k.h*.06,[[0,-k.h*.25,k.w*.3],[0,0,k.w*.3],[0,k.h*.25,k.w*.3]],{sw:k.w,sh:k.h*.87,c:k.p.c,life:1.5});e.vy=-300;e.w=3}
-  say((o.glow?'Glowing ':'')+g.name+(isNew?`: new gem! +${got} sparkles`:` again! You can sell it for ${val(o.n)}.`));return b}
+  k0.got.push([o.n,isNew]);if(k0.z&&!k0.cards.length&&k0.got.length===many(k0.z)){const w=k0.got.map(q=>G[q[0]-1]).sort((a,b)=>b.r-a.r)[0],nw=k0.got.filter(q=>q[1]).length;say(`${SZ[k0.z].n} pack done! ${nw||'No'} new gem${nw===1?'':'s'}. Best card: ${w.name}, ${RAR[w.r]}!`)}else say((o.glow?'Glowing ':'')+g.name+(isNew?`: new gem! +${got} sparkles`:` again! You can sell it for ${val(o.n)}.`));return b}
 const fling=()=>{const k=K,side=k.b.x>W*.6?-1:k.b.x<W*.4?1:rnd()<.5?-1:1,b=out();b.vy=-620;b.vx=side*(420+rnd()*160)};
 function show(g,glow,note,pop){const f=$('front');f.className='f'+(glow?' glow':'');f.style.setProperty('--c',TY[g.type]);f.style.setProperty('--t',TY[g.type]+'55');f.innerHTML='<div class="hd"><span><i style="font-style:normal"></i><i style="font-style:normal"></i></span><h2></h2></div><div class="pic"><img alt=""></div><div class="tx"><span class="tag"></span><b></b><span class="ft"></span></div>';
   const s=f.querySelectorAll('i');s[0].textContent='No. '+String(g.no).padStart(3,'0');s[1].textContent=RAR[g.r];f.querySelector('h2').textContent=g.name;f.querySelector('img').src=g.img;f.querySelector('.tag').textContent=g.type;f.querySelector('b').textContent=g.power;f.querySelector('.ft').textContent=g.fact;
-  $('note').textContent=note||'';cur=pop;curB=null;curN=g.no;curQ=null;sure=false;loose=false;$('eat').style.display='none';$('eat').textContent='Eat it!';$('sell').textContent=`Sell for ${val(g.no)} sparkles`;$('keep').style.display='none';$('back').textContent='Close';$('drop').textContent='Pop the gem out!';$('rv').classList.add('on');$('drop').focus()}
+  $('note').textContent=note||'';cur=pop;curB=null;curN=g.no;curQ=null;sure=false;loose=false;$('eat').style.display='none';$('eat').textContent='Eat it!';$('sell').textContent=`Sell for ${val(g.no)} sparkles`+tag(g.no);$('keep').style.display='none';$('back').textContent='Close';$('drop').textContent='Pop the gem out!';$('rv').classList.add('on');$('drop').focus()}
 const look=b=>{const g=G[b.o.n-1];show(g,b.o.glow,b.o.glow?'This one glows!':'',()=>{pop(b,(rnd()<.5?-1:1)*(200+rnd()*150),-650);burst(b.x,b.y,g.color,30);ping(1047,.07,.3,'triangle')});curB=b;$('keep').style.display='';$('back').textContent='Leave it here'};
 // click a gem: back into its empty card; with no card out, its card comes out of the binder around it
 const recard=q=>{const c=q.card&&B.includes(q.card)&&q.card.e?q.card:cards().find(c=>c.e&&c.o.n===q.n);if(c)return unpop(c,q);
   if(cards().filter(c=>c.o.n===q.n).length>=(S.own[q.n]||0)){q.vy-=500;ping(1300,.04);return}
   const k=card({n:q.n,glow:q.glow},q.x,Math.min(q.y,H-CH()/2));k.gem=q;unpop(k,q)};
-const ask=(n,glow,q,f)=>{show(G[n-1],glow,`Loose, it is worth ${val(n,1)}. In its card, it is worth ${val(n)}!`,f);loose=true;curQ=q;if(q)$('eat').style.display='';$('sell').textContent=`Sell for ${val(n,1)} sparkles`;$('drop').textContent='Pop in!';$('back').textContent='Leave it out'};
+const ask=(n,glow,q,f)=>{show(G[n-1],glow,`Loose, it is worth ${val(n,1)}. In its card, it is worth ${val(n)}!`,f);loose=true;curQ=q;if(q)$('eat').style.display='';$('sell').textContent=`Sell for ${val(n,1)} sparkles`+tag(n);$('drop').textContent='Pop in!';$('back').textContent='Leave it out'};
 const tapGem=q=>{if(canIn(q))ask(q.n,q.glow,q,()=>B.includes(q)&&recard(q));else{q.vy-=500;ping(1300,.04)}};
 // click a thing to pick it, then click a button or the place it should go
 const canIn=q=>cards().some(c=>c.e&&c.o.n===q.n)||cards().filter(c=>c.o.n===q.n).length<(S.own[q.n]||0);
 const put=b=>{if(b.kind==='card')return file(b);rm(b);file(b.card&&B.includes(b.card)?b.card:{o:{n:b.n}})};
 function pick(b){sel=b;const bar=$('bar');bar.textContent='';bar.style.display=b?'flex':'none';if(!b)return;const add=(t,f)=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>{pick(null);if(B.includes(b))f()};bar.append(e)},n=b.kind==='gem'?b.n:b.o.n;
-  if(b.kind==='gem'){if(canIn(b)){add('Pop in!',()=>recard(b));add('Eat it!',()=>{if(canIn(b)){tapGem(b);$('eat').click()}});add(`Sell for ${val(n,1)}`,()=>{if(canIn(b)){tapGem(b);$('sell').click()}});add('See card',()=>tapGem(b))}}
+  if(b.kind==='gem'){if(canIn(b)){add('Pop in!',()=>recard(b));add('Eat it!',()=>{if(canIn(b)){tapGem(b);$('eat').click()}});add(`Sell for ${val(n,1)}`+tag(n),()=>{if(canIn(b)){tapGem(b);$('sell').click()}});add('See card',()=>tapGem(b))}}
   else if(b.e){add('Pop in!',()=>unpop(b));add('See card',()=>tap(b))}
-  else{add('Pop out!',()=>pop(b,(rnd()<.5?-1:1)*(200+rnd()*150),-650));add(`Sell for ${val(n)}`,()=>{look(b);$('sell').click()});add('See card',()=>look(b))}
+  else{add('Pop out!',()=>pop(b,(rnd()<.5?-1:1)*(200+rnd()*150),-650));add(`Sell for ${val(n)}`+tag(n),()=>{look(b);$('sell').click()});add('See card',()=>look(b))}
   add('Into the binder',()=>put(b));ping(620,.05,.12,'triangle');clearTimeout(hintT);hint(G[n-1].name+': pick a button, or click where it should go!')}
 const clicked=b=>{const s=sel&&B.includes(sel)?sel:null;pick(null);if(over()){if(s)put(s);else book();return}
   if(b){if(s&&s===b)return b.kind==='card'?tap(b):tapGem(b);if(s&&s.kind==='gem'&&b.kind==='card'&&b.e&&b.o.n===s.n)return unpop(b,s);return pick(b)}
@@ -194,8 +200,9 @@ $('eat').onclick=()=>{const g=G[curN-1],q=curQ;if(!q||!B.includes(q)){closeCard(
 $('sell').onclick=()=>{const g=G[curN-1],b=curB;if(S.own[curN]===1&&sure&&performance.now()-sure<600)return;if(S.own[curN]===1&&!sure){sure=performance.now();$('note').textContent=`This is your only ${g.name}! Tap sell again if you are sure.`;$('sell').textContent='Yes, sell it';return}
   const bk=fromBk,got=val(curN,loose);if(curQ)gone(curQ);sell(curN,1,b,loose);ping(988,.07,.2,'triangle');closeCard();const m=`You sold ${g.name} for ${got} sparkles.`;if(bk)$('msg').textContent=m;else say(m)};
 $('drop').onclick=()=>{fromBk=false;const f=cur;if(f)f();closeCard()};$('back').onclick=closeCard;$('keep').onclick=()=>{const b=curB;closeCard();if(b)file(b)};$('rv').onclick=e=>{if(e.target.id==='rv')closeCard()};
-P.forEach(p=>{const b=document.createElement('button');b.style.setProperty('--c',p.c);b.innerHTML='<img alt=""><span></span>';b.querySelector('img').src=G[p.pic-1].img;b._s=b.querySelector('span');b._p=p;b.onclick=()=>{Ks=Ks.filter(k=>B.includes(k.b));if(Ks.length>=wMax()){say(Ks.length>1?`That is ${Ks.length} packs out! Finish one first.`:'Finish this pack first!');return}if(S.sp-owed()<price(p)){say(owed()?'You need more sparkles for another pack. Open this one first!':extras().length?`A pack costs ${PC()} sparkles. Sell some extra cards in your binder!`:`A pack costs ${PC()} sparkles. The Mystery pack is free right now!`);return}newPack(p);clearTimeout(hintT);status();tray()};$('tray').append(b)});
-function tray(){for(const b of $('tray').children){b._s.textContent=b._p.name;const s=document.createElement('small');s.textContent=(price(b._p)?'\u2728 '+PC():'Free!')+' \u00b7 '+b._p.gems.filter(n=>S.own[n]).length+' of '+b._p.gems.length;b.style.opacity=S.sp-owed()<price(b._p)?.55:1;b._s.append(s)}}
+{const b=document.createElement('button');b.id='sz';b.innerHTML='<span></span>';b._s=b.firstChild;b.onclick=()=>{S.z=(S.z+1)%3;save();tray();ping(420+S.z*160,.06,.15,'triangle');say(`${SZ[S.z].n} packs: ${many(S.z)} cards for ${PZ(S.z)} sparkles.${S.z===2?' Always an Epic or better!':''}`)};$('tray').append(b)}
+P.forEach(p=>{const b=document.createElement('button');b.style.setProperty('--c',p.c);b.innerHTML='<img alt=""><span></span>';b.querySelector('img').src=G[p.pic-1].img;b._s=b.querySelector('span');b._p=p;b.onclick=()=>{Ks=Ks.filter(k=>B.includes(k.b));if(Ks.length>=wMax()){say(Ks.length>1?`That is ${Ks.length} packs out! Finish one first.`:'Finish this pack first!');return}if(S.sp-owed()<price(p)){say(S.z&&S.sp-owed()>=PC()?`A ${SZ[S.z].n} pack costs ${PZ(S.z)} sparkles. Try a smaller size!`:Ks.some(k=>!k.open)?'You need more sparkles for another pack. Open this one first!':extras().length?`A pack costs ${PZ(S.z)} sparkles. Sell some extra cards in your binder!`:`A pack costs ${PZ(S.z)} sparkles. The Mystery pack is free right now!`);return}newPack(p);clearTimeout(hintT);status();tray()};$('tray').append(b)});
+function tray(){for(const b of $('tray').children){if(!b._p){b._s.innerHTML=`Pack size<b>${SZ[S.z].n}</b><small>${many(S.z)} cards</small>`;b.setAttribute('aria-label',`Pack size: ${SZ[S.z].n}, ${many(S.z)} cards. Press to change.`);continue}b._s.textContent=b._p.name;const s=document.createElement('small');s.textContent=(price(b._p)?'\u2728 '+PZ(S.z):'Free!')+' \u00b7 '+b._p.gems.filter(n=>S.own[n]).length+' of '+b._p.gems.length;b.style.opacity=S.sp-owed()<price(b._p)?.55:1;b._s.append(s)}}
 // pointer: tear, pull, tap or throw
 let dn=null,pid=null,tick=0;const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const at=p=>{for(let i=B.length-1;i>=0;i--){const b=B[i];if(b.eat||b.kind==='strip'||b.kind==='bag')continue;if(b.kind==='card'){const c=Math.cos(b.a),q=Math.sin(b.a),dx=p.x-b.x,dy=p.y-b.y;if(Math.abs(dx*c+dy*q)<b.cw/2+3&&Math.abs(-dx*q+dy*c)<b.ch/2+3)return b;continue}if(b.kind!=='pack'&&b.p.some((c,k)=>Math.hypot(c[0]-p.x,c[1]-p.y)<b.circ[k][2]+4))return b}
@@ -211,7 +218,7 @@ cv.onpointermove=e=>{if(e.pointerId!==pid)return;ptr=pos(e);if(!dn||!dn.k||!Ks.i
   if(dn.m==='tear'&&!K.open&&!K.auto){const d=ptr.x-dn.x,f=dn.t0+Math.abs(d)/K.w*1.25;if(Math.abs(d)>5&&f>K.torn){if(sel)pick(null);if(!K.side)K.side=d>0?1:-1;K.torn=Math.min(1,f);if(K.torn-tick>.05||K.torn<tick){tick=K.torn;ping(200+rnd()*250,.05,.05,'sawtooth')}if(K.torn>.93){dn.m='';tick=0;torn()}}}
   else if(dn.m==='pull'){K.pull=Math.max(0,dn.y-ptr.y);if(K.pull>CH()*.8){K.pull=CH()*.8;dn.m='';pulling=false;const b=out();hold(b)}}};
 cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId!==pid)return;pid=null;ptr=pos(e);const gb=grab&&grab.b;grab=null;pulling=false;const up=e.type==='pointerup',d0=dn,small=dn&&Math.hypot(ptr.x-dn.x,ptr.y-dn.y)<12;
-  if(up&&d0&&d0.m==='pull'&&small&&Ks.includes(d0.k)&&d0.k.open&&d0.k.cards.length){K=d0.k;pick(null);K.q=lv('fast');K.qt=.12;fling();dn=null;return}
+  if(up&&d0&&d0.m==='pull'&&small&&Ks.includes(d0.k)&&d0.k.open&&d0.k.cards.length){K=d0.k;pick(null);K.q=Math.max(0,K.q||0)+(lv('fast')+1)*SZ[K.z].m-1;K.qt=.12;fling();dn=null;return}
   if(up&&d0&&d0.m==='tear'&&!d0.k.open){const k=d0.k;pick(null);k.side=k.side||1;k.auto=1;ping(300,.05,.15,'sawtooth');dn=null;return}
   if(up&&over()&&gb&&!small&&B.includes(gb)){pick(null);put(gb);dn=null;return}
   if(up&&d0&&small&&(d0.m==='binder'||!d0.m)){dn=null;clicked(gb&&B.includes(gb)?gb:null);return}
@@ -229,7 +236,7 @@ function pocket(g){const b=document.createElement('button'),h=S.own[g.no],out_=c
     if(h){fromBk=true;$('bk').classList.remove('on');show(g,S.glow[g.no],S.glow[g.no]?'This one glows!':'',()=>{const c=card({n:g.no,glow:S.glow[g.no]},W*.3,H*.3),q=B.find(q=>q.kind==='gem'&&q.n===g.no&&!(q.card&&B.includes(q.card)));if(q){c.e=true;c.gem=q;q.card=c;q.vy=-600}else pop(c,200,-200)});return}
     const c=COST[g.r];if(S.sp<c){$('msg').textContent=`This ${RAR[g.r].toLowerCase()} gem costs ${c} sparkles. You have ${S.sp}. Sell cards to get more!`;return}
     const wait=owed();if(S.sp-c<wait){$('msg').textContent=`Your packs need ${wait} sparkles. Open them first, or sell a card.`;return}
-    if(b._a){S.sp-=c;S.own[g.no]=1;save();top_();tray();burst(W/2,H/2,g.color,40);pages();$('msg').textContent=`You got ${g.name}!`}else{b._a=1;$('msg').textContent=`Tap it again to get this ${RAR[g.r].toLowerCase()} gem for ${c} sparkles.`}};return b}
+    if(S.own[g.no]){pages();$('msg').textContent=`You already have ${g.name}!`;return}if(b._a){S.sp-=c;S.own[g.no]=1;save();top_();tray();burst(W/2,H/2,g.color,40);pages();$('msg').textContent=`You got ${g.name}!`}else{b._a=1;$('msg').textContent=`Tap it again to get this ${RAR[g.r].toLowerCase()} gem for ${c} sparkles.`}};return b}
 let saT=0,saU=null;const all=()=>{let c=0,v=0;for(const n in S.own){c+=S.own[n];v+=val(+n)*S.own[n]}return[c,v]},undoOk=()=>saU&&!have()&&S.sp===saU.after;
 function saShow(){const [c,v]=all(),b=$('sa'),u=undoOk();b.style.display=c||u?'':'none';b.style.background=saT&&!u?'#c8203a':'';b.textContent=u?'Undo':saT?`Yes, sell all ${c}!`:`Sell all for ${v}`}
 function pages(){saT=0;const n=SP();page=Math.max(0,Math.min(PG-n,page-page%n));$('bk').style.setProperty('--bw',n>1?`min(1060px,calc((${innerHeight}px - 130px)*1.42))`:`min(480px,calc((${innerHeight}px - 190px)*.73))`);$('grid').textContent='';for(let p=page;p<page+n;p++){const d=document.createElement('div');d.className='pg';for(let i=p*9;i<p*9+9;i++)if(G[i])d.append(pocket(G[i]));$('grid').append(d)}
@@ -246,10 +253,10 @@ $('sa').onclick=()=>{const [c,v]=all();if(undoOk()){S.own=saU.own;S.glow=saU.glo
 $('pv').onclick=()=>turn(-1);$('nx').onclick=()=>turn(1);$('book').onclick=book;const shut=()=>{$('bk').classList.remove('on');status()};$('bkx').onclick=shut;
 function shop(m){$('umsg').textContent=m||'Sell cards to earn sparkles, then make your packs better!';$('ups').textContent='';for(const k in UP){const u=UP[k],l=lv(k),c=u.c[l],d=document.createElement('div');d.className='u';d.innerHTML='<div><b></b><span></span><p></p></div><button></button>';d.querySelector('b').textContent=u.n;d.querySelector('span').textContent=u.t(l)+(c?` Next: ${u.x(l+1)}.`:'');
     u.c.forEach((_,i)=>{const e=document.createElement('i');if(i<l)e.className='on';d.querySelector('p').append(e)});const b=d.querySelector('button');b.textContent=c?`Buy for ${c}`:'All done!';b.setAttribute('aria-label',c?`Buy ${u.n} for ${c} sparkles`:u.n+' is finished');if(!c||S.sp-owed()<c)b.className='no';if(!c)b.disabled=true;
-    b.onclick=()=>{if(S.sp<c)return shop(`${u.n} costs ${c} sparkles. You have ${S.sp}.`);if(S.sp-owed()<c)return shop(`Your packs need ${owed()} sparkles. Open them first!`);S.sp-=c;S.up[k]=l+1;for(const p of Ks)if(!p.open)p.price=Math.min(p.price,PC());save();top_();tray();[523,784,1047].forEach((f,i)=>setTimeout(()=>ping(f,.07,.25,'triangle'),i*80));shop(`${u.n} is now level ${l+1}!`)};$('ups').append(d)}}
+    b.onclick=()=>{if(S.sp<c)return shop(`${u.n} costs ${c} sparkles. You have ${S.sp}.`);if(S.sp-owed()<c)return shop(`Your packs need ${owed()} sparkles. Open them first!`);S.sp-=c;S.up[k]=l+1;for(const p of Ks)if(!p.open)p.price=Math.min(p.price,PZ(p.z));save();top_();tray();[523,784,1047].forEach((f,i)=>setTimeout(()=>ping(f,.07,.25,'triangle'),i*80));shop(`${u.n} is now level ${l+1}!`)};$('ups').append(d)}}
 const upOff=()=>{$('up').classList.remove('on');status()};$('shop').onclick=()=>{pick(null);shop();$('up').classList.add('on');$('upx').focus()};$('upx').onclick=upOff;$('up').onclick=e=>{if(e.target.id==='up')upOff()};
 addEventListener('keydown',e=>{if($('bk').classList.contains('on')){if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)}if(e.key==='Escape'){pick(null);upOff();if($('rv').classList.contains('on'))closeCard();else shut()}
-  if((e.key===' '||e.key==='Enter')&&e.target===document.body&&!document.querySelector('.ov.on')){e.preventDefault();if(K&&!K.open){K.side=1;torn()}else if(K){K.q=lv('fast');K.qt=.12;fling()}else if(cards()[0])tap(cards()[0])}});
+  if((e.key===' '||e.key==='Enter')&&e.target===document.body&&!document.querySelector('.ov.on')){e.preventDefault();if(K&&!K.open){K.side=1;torn()}else if(K){K.q=Math.max(0,K.q||0)+(lv('fast')+1)*SZ[K.z].m-1;K.qt=.12;fling()}else if(cards()[0])tap(cards()[0])}});
 addEventListener('resize',()=>{size();if($('bk').classList.contains('on'))pages();for(const b of B){b.x=Math.min(b.x,W);b.y=Math.min(b.y,H)}});
 save();size();top_();tray();status();size();
 // put the table back exactly how it was. Gems in the binder stay in the binder
@@ -258,8 +265,8 @@ save();size();top_();tray();status();size();
     const px=Math.max(0,Math.min(W,x*W)),py=Math.max(-U,Math.min(H,H-y*H)),b=gm?gem(n,px,py,gl):card({n,glow:gl},px,py);b.a=a;b.w=0;if(!gm&&e)b.e=true;place(b);made[made.length-1]=b}
   if(t&&Array.isArray(t.b))t.b.forEach((q,i)=>{const c=made[i],g=q&&made[q[7]];if(c&&c.kind==='card'&&g&&g.kind==='gem'&&g.n===c.o.n&&!g.card&&c.e){c.gem=g;g.card=c}});
   S.un=t&&Array.isArray(t.k)?t.k.slice(0,3):[]}
-for(const k of(Array.isArray(S.pk)?S.pk:[S.pk]).slice(0,3)){if(k&&P[k.i]&&Array.isArray(k.c)&&k.c.length&&k.c.every(o=>o&&G[o.n-1])){newPack(P[k.i]);K.open=true;K.torn=1;K.cards=k.c;K.at=+k.q||0;layout(1);status()}}
-for(const u of S.un){const[i,c,q]=Array.isArray(u)?u:[u];if(!P[i]||Ks.length>=wMax())continue;const cost=i===0&&c===0?0:price(P[i]);if(S.sp-owed()<cost)continue;newPack(P[i]);K.price=cost;K.at=+q||0}delete S.un;Ks.sort((a,b)=>a.at-b.at);layout(1);for(const k of Ks)k.b.y=k.ty;keep();ready=true;status();tray();
+for(const k of(Array.isArray(S.pk)?S.pk:[S.pk]).slice(0,3)){if(k&&P[k.i]&&Array.isArray(k.c)&&k.c.length&&k.c.every(o=>o&&G[o.n-1])){newPack(P[k.i],[0,1,2].includes(k.z)?k.z:0);K.open=true;K.torn=1;K.cards=k.c;K.at=+k.q||0;layout(1);status()}}
+for(const u of S.un){const[i,c,q,,y]=Array.isArray(u)?u:[u],z=[0,1,2].includes(y)?y:0;if(!P[i]||Ks.length>=wMax(z))continue;const cost=i===0&&c===0?0:price(P[i],z);if(S.sp-owed()<cost)continue;newPack(P[i],z);K.price=cost;K.at=+q||0}delete S.un;Ks.sort((a,b)=>a.at-b.at);layout(1);for(const k of Ks)k.b.y=k.ty;keep();ready=true;status();tray();
 setInterval(()=>{if(!document.hidden)table()},1000);addEventListener('pagehide',table);
 new ResizeObserver(refit).observe($('w'));
 requestAnimationFrame(loop);
